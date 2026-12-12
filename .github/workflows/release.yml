@@ -44,8 +44,8 @@ jobs:
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
           
-          mv app/build/outputs/apk/release/app-release.apk Vendroid-$TAG.apk
-          gh release create $TAG --generate-notes --title "Vendroid $TAG" Vendroid-$TAG.apk
+          mv app/build/outputs/apk/release/app-release.apk WebCord-$TAG.apk
+          gh release create $TAG --generate-notes --title "WebCord $TAG" WebCord-$TAG.apk
         env:
           TAG: ${{ env.release_tag }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -24,7 +24,7 @@
             React.createElement(
                 Button,
                 { onClick: () => VendroidNative.openVendroidSettings() },
-                "Open Vendroid Settings"
+                "Open WebCord Settings"
             ),
             React.createElement(
                 Button,
@@ -35,7 +35,7 @@
     }
     SettingsPlugin.customEntries.push({
         key: "vendroid_settings",
-        title: "Vendroid",
+        title: "WebCord",
         Icon: WebsiteIcon,
         Component: VendroidSettings,
     });

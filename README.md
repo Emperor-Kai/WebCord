@@ -1,23 +1,15 @@
-# Vendroid — Inline HTML Preview Fork
+# WebCord
 
-This fork of [Vencord/Vendroid](https://github.com/Vencord/Vendroid) adds a collapsible, interactive **Web Preview** for `.html` and `.htm` file attachments directly inside Discord messages.
+**WebCord** is a custom Discord client for Android based on [Vencord/Vendroid](https://github.com/Vencord/Vendroid). It loads Discord's web app inside an Android `WebView` with [Vencord](https://github.com/Vendicated/Vencord) and adds a built-in, sandboxed **Web Preview** for `.html` and `.htm` file attachments directly inside Discord messages.
 
-### What's Added
-- **Inline `.html` Attachment Detection**: Automatically adds a **Web Preview** button below `.html`/`.htm` file attachments in Discord messages (excluding message reply previews).
-- **Sandboxed Rendering**: Lazily fetches raw attachment text (`credentials: "omit"`) on toggle and renders it inside a resizable `<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="...">` so previewed scripts run in an opaque origin without access to Discord's `localStorage`, cookies, or tokens.
-- **WebView CSP Support**: Strips Discord's `Content-Security-Policy` / `Content-Security-Policy-Report-Only` headers on intercepted main-frame responses in `VWebviewClient` so `srcdoc` previews render alongside Vencord.
+## Features
 
-### Credits & Upstream
-- Upstream project: [Vencord/Vendroid](https://github.com/Vencord/Vendroid)
-- Original client & Vencord authors: [Vendicated](https://github.com/Vendicated) and the [Vencord](https://github.com/Vendicated/Vencord) contributors. All original licensing applies (see [LICENSE](LICENSE)).
+- **Sandboxed Inline `.html` / `.htm` Web Preview**: Automatically detects `.html`/`.htm` file attachments in Discord messages (excluding reply preview headers) and adds a collapsible **Web Preview** button directly below the attachment.
+- **Origin-Isolated Rendering**: Lazily fetches raw attachment content (`credentials: "omit"`) on toggle and renders it inside a resizable `<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="...">` so previewed scripts run in an opaque origin without access to Discord's `localStorage`, cookies, or tokens.
+- **WebView CSP Support**: Strips Discord's `Content-Security-Policy` and `Content-Security-Policy-Report-Only` headers on intercepted main-frame responses in `VWebviewClient` so `srcdoc` previews render alongside Vencord.
+- **Vencord & Mobile Extras**: Includes Vencord's browser build + auto-updater, desktop UI user-agent toggle, Stable/PTB/Canary branch switching, and Android back-button handling.
 
----
-
-# Vendroid
-
-Vendroid is a custom Discord client for Android that uses the same Discord web app as desktop.
-
-Discord's web site is pretty bad and slow on mobile, so you should probably use a [proper mobile mod](https://vencord.dev/support/#Is-there-a-mobile-version-of-Vencord?) instead
+> Note: Discord's web site can be slow on mobile, so for general daily use you may also want to consider a [proper mobile mod](https://vencord.dev/support/#Is-there-a-mobile-version-of-Vencord?).
 
 | | |
 |:--:|:--:|
@@ -25,4 +17,19 @@ Discord's web site is pretty bad and slow on mobile, so you should probably use 
 
 ## Download
 
-Visit the [latest release](https://github.com/Vencord/Vendroid/releases/latest), grab the apk and install it
+Visit the [latest release](https://github.com/Emperor-Kai/WebCord/releases/latest), grab the APK, and install it.
+
+## Building
+
+```bash
+./gradlew assembleDebug
+```
+
+## Credits & Upstream
+
+WebCord is forked from **Vendroid** and builds directly on the work of its original authors:
+
+- **Upstream repository**: [Vencord/Vendroid](https://github.com/Vencord/Vendroid)
+- **Original author & Vencord project**: [Vendicated](https://github.com/Vendicated) and the [Vencord](https://github.com/Vendicated/Vencord) contributors
+
+All original licensing terms apply — see [LICENSE](LICENSE).
