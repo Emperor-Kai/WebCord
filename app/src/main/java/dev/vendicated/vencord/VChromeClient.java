@@ -1,14 +1,22 @@
 package dev.vendicated.vencord;
 
-import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.net.Uri;
+import android.os.Build;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.*;
+import android.widget.FrameLayout;
 
 import java.util.Locale;
 
 public class VChromeClient extends WebChromeClient {
     private final MainActivity activity;
+    private View customView;
+    private CustomViewCallback customViewCallback;
+    private int originalSystemUiVisibility;
 
     public VChromeClient(MainActivity activity) {
         this.activity = activity;
@@ -50,5 +58,70 @@ public class VChromeClient extends WebChromeClient {
         }
 
         return true;
+    }
+
+    @Override
+    public void onShowCustomView(View view, CustomViewCallback callback) {
+        if (customView != null) {
+            onHideCustomView();
+        }
+
+        customView = view;
+        customViewCallback = callback;
+
+        var decor = (ViewGroup) activity.getWindow().getDecorView();
+        decor.addView(view, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        setFullscreenSystemUi(decor, true);
+    }
+
+    @Override
+    public void onHideCustomView() {
+        if (customView == null) return;
+
+        var decor = (ViewGroup) activity.getWindow().getDecorView();
+        decor.removeView(customView);
+        setFullscreenSystemUi(decor, false);
+
+        if (customViewCallback != null) {
+            customViewCallback.onCustomViewHidden();
+        }
+        customView = null;
+        customViewCallback = null;
+    }
+
+    public boolean exitFullscreen() {
+        if (customView == null) return false;
+        onHideCustomView();
+        return true;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void setFullscreenSystemUi(ViewGroup decor, boolean fullscreen) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            var controller = decor.getWindowInsetsController();
+            if (controller != null) {
+                if (fullscreen) {
+                    controller.hide(WindowInsets.Type.systemBars());
+                    controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                } else {
+                    controller.show(WindowInsets.Type.systemBars());
+                }
+            }
+            return;
+        }
+
+        if (fullscreen) {
+            originalSystemUiVisibility = decor.getSystemUiVisibility();
+            decor.setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            );
+        } else {
+            decor.setSystemUiVisibility(originalSystemUiVisibility);
+        }
     }
 }

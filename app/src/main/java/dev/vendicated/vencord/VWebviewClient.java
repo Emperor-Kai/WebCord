@@ -1,7 +1,12 @@
 package dev.vendicated.vencord;
 
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.net.Uri;
 import android.view.View;
 import android.webkit.*;
 
@@ -21,9 +26,29 @@ public class VWebviewClient extends WebViewClient {
             return false;
         }
 
-        Intent intent = new Intent(Intent.ACTION_VIEW, url);
-        view.getContext().startActivity(intent);
+        var ctx = view.getContext();
+        if (VendroidSettings.isConfirmExternalLinksEnabled(ctx)
+                && ctx instanceof Activity
+                && !((Activity) ctx).isFinishing()) {
+            new AlertDialog.Builder(ctx)
+                    .setTitle(R.string.open_external_link_title)
+                    .setMessage(url.toString())
+                    .setPositiveButton(R.string.open, (dialog, which) -> launchExternalUrl(ctx, url))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+            return true;
+        }
+
+        launchExternalUrl(ctx, url);
         return true;
+    }
+
+    private static void launchExternalUrl(Context ctx, Uri url) {
+        try {
+            ctx.startActivity(new Intent(Intent.ACTION_VIEW, url));
+        } catch (ActivityNotFoundException ex) {
+            Logger.w("No activity found to open URL: " + url);
+        }
     }
 
     @Override

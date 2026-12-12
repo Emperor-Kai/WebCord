@@ -3,14 +3,18 @@ package dev.vendicated.vencord;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.StrictMode;
+import android.os.Environment;
 import android.view.KeyEvent;
 import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.widget.RadioGroup;
@@ -24,6 +28,7 @@ public class MainActivity extends Activity {
     public static final int FILECHOOSER_RESULTCODE = 8485;
     private boolean wvInitialized = false;
     private WebView wv;
+    private VChromeClient chromeClient;
     private String defaultUserAgent;
 
     public ValueCallback<Uri[]> filePathCallback;
@@ -41,13 +46,13 @@ public class MainActivity extends Activity {
         wv = findViewById(R.id.webview);
 
         applyWindowInsets();
-        explodeAndroid();
 
         var isDarkMode = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         wv.setBackgroundColor(isDarkMode ? 0xff313338 : 0xffffffff);
 
         wv.setWebViewClient(new VWebviewClient());
-        wv.setWebChromeClient(new VChromeClient(this));
+        chromeClient = new VChromeClient(this);
+        wv.setWebChromeClient(chromeClient);
 
         var s = wv.getSettings();
         s.setJavaScriptEnabled(true);
@@ -59,34 +64,51 @@ public class MainActivity extends Activity {
         applyUserAgent();
 
         wv.addJavascriptInterface(new VendroidNative(this, wv), "VendroidNative");
-        try {
-            HttpClient.fetchVencord(this);
-        } catch (IOException ex) {
-            Logger.e("Failed to fetch Vencord", ex);
-            Toast.makeText(this, R.string.vencord_download_failed, Toast.LENGTH_LONG).show();
-            finish();
-            return;
-        }
+        wv.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
+                handleDownload(url, userAgent, contentDisposition, mimetype));
 
-        Intent intent = getIntent();
-        if (Objects.equals(intent.getAction(), Intent.ACTION_VIEW)) {
-            Uri data = intent.getData();
-            if (data != null) handleUrl(intent.getData());
+        new Thread(() -> {
+            try {
+                HttpClient.fetchVencord(this);
+            } catch (IOException ex) {
+                Logger.e("Failed to fetch Vencord", ex);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Toast.makeText(this, R.string.vencord_download_failed, Toast.LENGTH_LONG).show();
+                    finish();
+                });
+                return;
+            }
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                startInitialLoad(getIntent());
+            });
+        }).start();
+    }
+
+    private void startInitialLoad(Intent intent) {
+        if (intent != null && Objects.equals(intent.getAction(), Intent.ACTION_VIEW) && intent.getData() != null) {
+            handleUrl(intent.getData());
         } else {
             wv.loadUrl(DiscordBranch.getWebUrl(this) + "channels/@me");
         }
-
         wvInitialized = true;
     }
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK && wv != null) {
-            runOnUiThread(() -> wv.evaluateJavascript("VencordMobile.onBackPress()", r -> {
-                if ("false".equals(r))
-                    this.onBackPressed ();
-            }));
-            return true;
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (chromeClient != null && chromeClient.exitFullscreen()) {
+                return true;
+            }
+            if (wv != null && wvInitialized) {
+                runOnUiThread(() -> wv.evaluateJavascript("window.VencordMobile ? VencordMobile.onBackPress() : false", r -> {
+                    if ("false".equals(r) || "null".equals(r))
+                        this.onBackPressed();
+                }));
+                return true;
+            }
         }
         return super.onKeyDown(keyCode, event);
     }
@@ -147,13 +169,44 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void explodeAndroid() {
-        StrictMode.setThreadPolicy(
-                new StrictMode.ThreadPolicy.Builder()
-                        // trolley
-                        .permitNetwork()
-                        .build()
-        );
+    private void handleDownload(String url, String userAgent, String contentDisposition, String mimetype) {
+        if (!URLUtil.isNetworkUrl(url)) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (ActivityNotFoundException ex) {
+                Toast.makeText(this, getString(R.string.download_failed, "Unsupported download URL"), Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+
+        var filename = URLUtil.guessFileName(url, contentDisposition, mimetype);
+        try {
+            var dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (dm == null) throw new IllegalStateException("DownloadManager unavailable");
+
+            var request = new DownloadManager.Request(Uri.parse(url));
+            request.setMimeType(mimetype);
+            var cookies = CookieManager.getInstance().getCookie(url);
+            if (cookies != null) request.addRequestHeader("Cookie", cookies);
+            if (userAgent != null) request.addRequestHeader("User-Agent", userAgent);
+            request.setTitle(filename);
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+            } else {
+                request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, filename);
+            }
+
+            dm.enqueue(request);
+            Toast.makeText(this, getString(R.string.downloading_file, filename), Toast.LENGTH_SHORT).show();
+        } catch (Exception ex) {
+            Logger.e("Download failed", ex);
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (ActivityNotFoundException ignored) {
+                Toast.makeText(this, getString(R.string.download_failed, ex.getMessage()), Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     private void applyUserAgent() {
@@ -175,6 +228,18 @@ public class MainActivity extends Activity {
             applyUserAgent();
             wv.reload();
         });
+
+        Switch previewsSwitch = view.findViewById(R.id.attachment_previews_switch);
+        previewsSwitch.setChecked(VendroidSettings.isAttachmentPreviewEnabled(this));
+        previewsSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            VendroidSettings.setAttachmentPreviewEnabled(this, isChecked);
+            wv.reload();
+        });
+
+        Switch confirmLinksSwitch = view.findViewById(R.id.confirm_links_switch);
+        confirmLinksSwitch.setChecked(VendroidSettings.isConfirmExternalLinksEnabled(this));
+        confirmLinksSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                VendroidSettings.setConfirmExternalLinksEnabled(this, isChecked));
 
         RadioGroup branchRadio = view.findViewById(R.id.branch_group);
         branchRadio.check(DiscordBranch.getRadioButtonId(this));
@@ -213,6 +278,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
+        if (!wvInitialized) return;
         Uri data = intent.getData();
         if (data != null) handleUrl(data);
     }

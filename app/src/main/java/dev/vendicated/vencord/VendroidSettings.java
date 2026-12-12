@@ -15,6 +15,8 @@ public class VendroidSettings {
     private static final String KEY_AUTO_UPDATES = "auto_updates";
     private static final String KEY_INSTALLED_HASH = "installed_hash";
     private static final String KEY_BRANCH = "branch";
+    private static final String KEY_ATTACHMENT_PREVIEWS = "attachment_previews";
+    private static final String KEY_CONFIRM_EXTERNAL_LINKS = "confirm_external_links";
     private static final Pattern CHROME_VERSION = Pattern.compile("Chrome/[\\d.]+");
 
     private static SharedPreferences prefs(Context ctx) {
@@ -51,6 +53,22 @@ public class VendroidSettings {
 
     public static void setBranch(Context ctx, String branch) {
         prefs(ctx).edit().putString(KEY_BRANCH, branch).apply();
+    }
+
+    public static boolean isAttachmentPreviewEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_ATTACHMENT_PREVIEWS, true);
+    }
+
+    public static void setAttachmentPreviewEnabled(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_ATTACHMENT_PREVIEWS, enabled).apply();
+    }
+
+    public static boolean isConfirmExternalLinksEnabled(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_CONFIRM_EXTERNAL_LINKS, false);
+    }
+
+    public static void setConfirmExternalLinksEnabled(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_CONFIRM_EXTERNAL_LINKS, enabled).apply();
     }
 
     public static String desktopUserAgent(String currentUserAgent) {

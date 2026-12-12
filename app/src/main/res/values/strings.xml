@@ -4,6 +4,12 @@
     <string name="vencord_updater">Vencord Updater</string>
     <string name="open_updater">Open Updater</string>
     <string name="use_desktop_ui">Use desktop UI</string>
+    <string name="inline_attachment_previews">Inline attachment previews</string>
+    <string name="confirm_external_links">Confirm external links</string>
+    <string name="open_external_link_title">Open external link?</string>
+    <string name="open">Open</string>
+    <string name="downloading_file">Downloading %1$s…</string>
+    <string name="download_failed">Download failed: %1$s</string>
     <string name="discord_branch">Discord branch</string>
     <string name="branch_stable">Stable</string>
     <string name="branch_ptb">PTB</string>

@@ -37,4 +37,9 @@ public class VendroidNative {
     public String getVencordCss() {
         return HttpClient.VencordCss == null ? "" : HttpClient.VencordCss;
     }
+
+    @JavascriptInterface
+    public boolean isAttachmentPreviewEnabled() {
+        return VendroidSettings.isAttachmentPreviewEnabled(activity);
+    }
 }

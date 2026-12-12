@@ -1,6 +1,8 @@
 package dev.vendicated.vencord;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Toast;
 
 import org.json.JSONException;
@@ -23,6 +25,12 @@ public final class VencordUpdater {
     private static final String CSS_BUNDLE = "browser.css";
     private static final String[] BUNDLES = {JS_BUNDLE, CSS_BUNDLE};
     private static final int MAX_ATTEMPTS = 3;
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+
+    private static void showToast(Context ctx, CharSequence text, int duration) {
+        var appCtx = ctx.getApplicationContext();
+        MAIN_HANDLER.post(() -> Toast.makeText(appCtx, text, duration).show());
+    }
 
     public static final class Release {
         public final String hash;
@@ -50,7 +58,7 @@ public final class VencordUpdater {
     public static boolean ensureInstalled(Context ctx) throws IOException {
         if (isInstalled(ctx)) return false;
 
-        Toast.makeText(ctx, R.string.downloading_vencord, Toast.LENGTH_LONG).show();
+        showToast(ctx, ctx.getString(R.string.downloading_vencord), Toast.LENGTH_LONG);
         installRelease(ctx, withRetries(VencordUpdater::fetchLatestRelease));
         return true;
     }
@@ -62,7 +70,7 @@ public final class VencordUpdater {
             if (release.hash.equals(VendroidSettings.getInstalledHash(ctx))) return;
 
             installRelease(ctx, release);
-            Toast.makeText(ctx, ctx.getString(R.string.updated_to, release.title), Toast.LENGTH_SHORT).show();
+            showToast(ctx, ctx.getString(R.string.updated_to, release.title), Toast.LENGTH_SHORT);
         } catch (IOException ex) {
             Logger.w("Failed to auto update Vencord: " + ex);
         }
