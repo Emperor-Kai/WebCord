@@ -41,6 +41,7 @@ public class HttpClient {
 
     public static String VencordRuntime;
     public static String VencordMobileRuntime;
+    public static String HtmlPreviewRuntime;
     public static String VencordCss;
 
     public static void fetchVencord(Activity activity) throws IOException {
@@ -49,6 +50,9 @@ public class HttpClient {
         var res = activity.getResources();
         try (var is = res.openRawResource(R.raw.vendroid_script)) {
             VencordMobileRuntime = readAsText(is);
+        }
+        try (var is = res.openRawResource(R.raw.html_preview)) {
+            HtmlPreviewRuntime = readAsText(is);
         }
 
         var freshlyInstalled = VencordUpdater.ensureInstalled(activity);

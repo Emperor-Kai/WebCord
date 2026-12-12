@@ -7,6 +7,7 @@ import android.webkit.*;
 
 import androidx.annotation.Nullable;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -27,8 +28,15 @@ public class VWebviewClient extends WebViewClient {
 
     @Override
     public void onPageStarted(WebView view, String url, Bitmap favicon) {
-        view.evaluateJavascript(HttpClient.VencordRuntime, null);
-        view.evaluateJavascript(HttpClient.VencordMobileRuntime, null);
+        if (HttpClient.VencordRuntime != null) {
+            view.evaluateJavascript(HttpClient.VencordRuntime, null);
+        }
+        if (HttpClient.VencordMobileRuntime != null) {
+            view.evaluateJavascript(HttpClient.VencordMobileRuntime, null);
+        }
+        if (HttpClient.HtmlPreviewRuntime != null) {
+            view.evaluateJavascript(HttpClient.HtmlPreviewRuntime, null);
+        }
     }
 
     @Override
@@ -52,7 +60,9 @@ public class VWebviewClient extends WebViewClient {
     }
 
     private WebResourceResponse doFetch(WebResourceRequest req) throws IOException {
-        var url = req.getUrl().toString();
+        var uri = req.getUrl();
+        var url = uri.toString();
+        var path = uri.getPath();
         var conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setRequestMethod(req.getMethod());
         for (var h : req.getRequestHeaders().entrySet()) {
@@ -61,19 +71,61 @@ public class VWebviewClient extends WebViewClient {
 
         var code = conn.getResponseCode();
         var msg = conn.getResponseMessage();
+        if (msg == null || msg.isEmpty()) {
+            msg = code >= 400 ? "Error" : "OK";
+        }
 
         var headers = conn.getHeaderFields();
         var modifiedHeaders = new HashMap<String, String>(headers.size());
+        String headerContentType = null;
         for (var header : headers.entrySet()) {
-            if (!"Content-Security-Policy".equalsIgnoreCase(header.getKey())) {
-                modifiedHeaders.put(header.getKey(), header.getValue().get(0));
+            var key = header.getKey();
+            var values = header.getValue();
+            if (key == null || values == null || values.isEmpty()) continue;
+
+            // Strip Discord CSP headers so Vencord and sandboxed srcdoc HTML previews are not blocked by frame-src/script-src.
+            if ("Content-Security-Policy".equalsIgnoreCase(key)
+                    || "Content-Security-Policy-Report-Only".equalsIgnoreCase(key)) {
+                continue;
+            }
+
+            var value = values.get(0);
+            modifiedHeaders.put(key, value);
+            if ("Content-Type".equalsIgnoreCase(key)) {
+                headerContentType = value;
             }
         }
-        if (url.endsWith(".css")) modifiedHeaders.put("Content-Type", "text/css");
 
-        var contentType = modifiedHeaders.get("Content-Type");
-        if (contentType == null) contentType = "application/octet-stream";
+        var mimeType = "application/octet-stream";
+        var encoding = "utf-8";
+        if (path != null && path.endsWith(".css")) {
+            modifiedHeaders.put("Content-Type", "text/css");
+            mimeType = "text/css";
+        } else {
+            var rawContentType = headerContentType != null ? headerContentType : conn.getContentType();
+            if (rawContentType != null && !rawContentType.isEmpty()) {
+                var parts = rawContentType.split(";");
+                var parsedMime = parts[0].trim();
+                if (!parsedMime.isEmpty()) {
+                    mimeType = parsedMime;
+                }
+                for (int i = 1; i < parts.length; i++) {
+                    var param = parts[i].trim();
+                    if (param.toLowerCase(Locale.ROOT).startsWith("charset=")) {
+                        var parsedEncoding = param.substring("charset=".length()).trim();
+                        if (!parsedEncoding.isEmpty()) {
+                            encoding = parsedEncoding;
+                        }
+                    }
+                }
+            }
+        }
 
-        return new WebResourceResponse(contentType, "utf-8", code, msg, modifiedHeaders, conn.getInputStream());
+        var stream = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+        if (stream == null) {
+            stream = new ByteArrayInputStream(new byte[0]);
+        }
+
+        return new WebResourceResponse(mimeType, encoding, code, msg, modifiedHeaders, stream);
     }
 }
