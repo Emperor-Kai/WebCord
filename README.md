@@ -5,7 +5,7 @@
 ## Features
 
 - **Sandboxed Inline Attachment Previews**: Automatically detects `.html`/`.htm`, `.svg`, `.json`, `.csv`, and `.md`/`.markdown` file attachments in Discord messages (excluding reply preview headers) and adds a collapsible preview button directly below the attachment.
-- **Interactive HTML Preview Controls**: Includes a compact `#2b2d31` toolbar with **Desktop** viewport scaling, an isolated **Console** drawer (`console.log`/`warn`/`error` via scoped `postMessage`), **Fullscreen** overlay mode, **Reload**, **Hide**, and touch/pointer drag resizing.
+- **Interactive HTML Preview Controls**: Includes a compact `#2b2d31` toolbar with **Desktop** (`1280px` scaled) viewport toggling, an isolated **Console** drawer (`console.log`/`warn`/`error`/`info` capture plus a JS evaluation input via scoped `postMessage`), **Fullscreen** overlay mode (with `document.body` portaling, `visualViewport` keyboard resizing, and Android Back / `popstate` exit handling), **Reload**, **Hide**, and touch/pointer drag resizing.
 - **Origin-Isolated Security**: Lazily fetches raw attachment content (`credentials: "omit"`) on toggle and renders `.html`/`.htm` inside `<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="...">` and `.svg` inside `<iframe sandbox="" ...>` (scripts disabled), keeping previews isolated from Discord's `localStorage`, cookies, and tokens.
 - **WebView CSP Support**: Strips Discord's `Content-Security-Policy` and `Content-Security-Policy-Report-Only` headers on intercepted main-frame responses in `VWebviewClient` so `srcdoc` previews render alongside Vencord.
 - **Native WebView Polish**:
