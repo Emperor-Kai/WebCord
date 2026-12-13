@@ -1,11 +1,17 @@
-An android app that uses Webview to load discord.com and injects Vencord
+# STRICT AI ENGINEERING PROTOCOL
 
-- Run `serial=$(scripts/launchEmulator)` to start or reuse an emulator and wait for Android to finish booting. Run emulator ADB commands with `adb -s "$serial"`.
-- Open WebCord Debug with `adb -s "$serial" shell am start -n dev.vendicated.vencord.dbg/dev.vendicated.vencord.MainActivity`.
-- Run `scripts/ensureLoggedIn` after opening the debug app. It checks the Discord session and uses `DISCORD_TOKEN` from the repository `.env` if login is needed. If the script reports a missing token, ask the user to add it to `.env`.
-- Use Chrome DevTools or `scripts/cdp.mjs` to debug the WebView. For example, run `scripts/cdp.mjs eval 'location.href'`, pipe JavaScript to `scripts/cdp.mjs eval -`, or run `scripts/cdp.mjs send Page.reload`. The CDP and login scripts use Node.js 24.
-- Javascript code inside the webview can interact with Discord & Vencord, put it in `app/src/main/res/raw/vendroid_script.js`
-- Vencord exposes the entire API as `window.Vencord`, explore this
-- Read Vencord code when relevant. You can probably find it cloned at `../Vencord` or `../vencord`. If not, you can clone it yourself from https://github.com/Vendicated/Vencord.
+## 1. Plan & Scope First
+- Before editing code, list the exact files and root causes in <= 5 bullets.
+- Touch ONLY files directly required for the task. Never refactor unrelated code or reformat entire files.
 
-After finishing changes, use `./gradlew installDebug` to install the latest debug app to my phone
+## 2. Android & WebView Guardrails
+- DOM State: Never reparent mounted `<iframe>` nodes across DOM trees (causes WebView reload/state loss).
+- Mobile Viewports: Always account for Android system insets (`safe-area-inset-*`), `visualViewport` keyboard resizing, opaque backgrounds, and max `z-index` isolation.
+- Event Isolation: Stop event propagation (`stopPropagation` / `stopImmediatePropagation`) on custom inputs/back-navigation (`popstate` capture) so host apps (like Discord) do not steal focus or routing.
+- Architecture: Keep all native/Gradle tooling compatible with ARM64 Termux (`assembleDebug`).
+
+## 3. Mandatory Pre-Completion Gate (DO NOT SKIP)
+Before telling the user you are finished, you MUST run:
+1. `git diff --stat` to verify zero unintended file modifications.
+2. Any JS/TS syntax check (`node --check <file>` or `tsc --noEmit` if applicable) on injected scripts.
+3. `./gradlew assembleDebug` and fix every compiler/lint error yourself until `BUILD SUCCESSFUL`.

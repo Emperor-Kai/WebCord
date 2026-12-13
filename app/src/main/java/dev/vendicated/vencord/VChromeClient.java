@@ -1,6 +1,7 @@
 package dev.vendicated.vencord;
 
 import android.content.ActivityNotFoundException;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.view.View;
@@ -62,12 +63,20 @@ public class VChromeClient extends WebChromeClient {
 
     @Override
     public void onShowCustomView(View view, CustomViewCallback callback) {
+        if (activity.isFinishing() || activity.isDestroyed()) {
+            if (callback != null) callback.onCustomViewHidden();
+            return;
+        }
         if (customView != null) {
-            onHideCustomView();
+            if (callback != null) callback.onCustomViewHidden();
+            return;
         }
 
         customView = view;
         customViewCallback = callback;
+        view.setBackgroundColor(Color.BLACK);
+        view.setClickable(true);
+        view.setKeepScreenOn(true);
 
         var decor = (ViewGroup) activity.getWindow().getDecorView();
         decor.addView(view, new FrameLayout.LayoutParams(
@@ -81,6 +90,7 @@ public class VChromeClient extends WebChromeClient {
     public void onHideCustomView() {
         if (customView == null) return;
 
+        customView.setKeepScreenOn(false);
         var decor = (ViewGroup) activity.getWindow().getDecorView();
         decor.removeView(customView);
         setFullscreenSystemUi(decor, false);

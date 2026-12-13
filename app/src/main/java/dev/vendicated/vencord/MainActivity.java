@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
 
         wv.addJavascriptInterface(new VendroidNative(this, wv), "VendroidNative");
         wv.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
-                handleDownload(url, userAgent, contentDisposition, mimetype));
+                runOnUiThread(() -> handleDownload(url, userAgent, contentDisposition, mimetype)));
 
         new Thread(() -> {
             try {
@@ -103,10 +103,12 @@ public class MainActivity extends Activity {
                 return true;
             }
             if (wv != null && wvInitialized) {
-                runOnUiThread(() -> wv.evaluateJavascript("window.VencordMobile ? VencordMobile.onBackPress() : false", r -> {
-                    if ("false".equals(r) || "null".equals(r))
-                        this.onBackPressed();
-                }));
+                runOnUiThread(() -> wv.evaluateJavascript(
+                        "(window.__VENDROID_HTML_PREVIEW_EXIT_FULLSCREEN__ && window.__VENDROID_HTML_PREVIEW_EXIT_FULLSCREEN__()) || (window.VencordMobile ? VencordMobile.onBackPress() : false)",
+                        r -> {
+                            if ("false".equals(r) || "null".equals(r))
+                                this.onBackPressed();
+                        }));
                 return true;
             }
         }
@@ -170,6 +172,7 @@ public class MainActivity extends Activity {
     }
 
     private void handleDownload(String url, String userAgent, String contentDisposition, String mimetype) {
+        if (url == null || url.isEmpty()) return;
         if (!URLUtil.isNetworkUrl(url)) {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
@@ -179,13 +182,14 @@ public class MainActivity extends Activity {
             return;
         }
 
-        var filename = URLUtil.guessFileName(url, contentDisposition, mimetype);
+        var cleanMime = Utils.normalizeMimeType(mimetype);
+        var filename = Utils.sanitizeDownloadFilename(URLUtil.guessFileName(url, contentDisposition, cleanMime));
         try {
             var dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
             if (dm == null) throw new IllegalStateException("DownloadManager unavailable");
 
             var request = new DownloadManager.Request(Uri.parse(url));
-            request.setMimeType(mimetype);
+            if (cleanMime != null) request.setMimeType(cleanMime);
             var cookies = CookieManager.getInstance().getCookie(url);
             if (cookies != null) request.addRequestHeader("Cookie", cookies);
             if (userAgent != null) request.addRequestHeader("User-Agent", userAgent);
@@ -282,5 +286,13 @@ public class MainActivity extends Activity {
         if (!wvInitialized) return;
         Uri data = intent.getData();
         if (data != null) handleUrl(data);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (chromeClient != null) {
+            chromeClient.exitFullscreen();
+        }
+        super.onDestroy();
     }
 }

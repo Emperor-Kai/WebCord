@@ -54,6 +54,8 @@
     window.VencordMobile = {
         // returns true if an action was taken, false if the java side should handle the back press
         onBackPress() {
+            if (window.__VENDROID_HTML_PREVIEW_EXIT_FULLSCREEN__?.()) return true;
+
             // false means modal closed (no further action rewuired?)
             if (ModalEscapeHandler.action() === false) return true;
 
